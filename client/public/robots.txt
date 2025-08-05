@@ -1,0 +1,7 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Disallow:
+
+# Metaphor Mortgages - Canadian Mortgage Lead Generation System
+# This is a private mortgage lead generation tool
+# Not intended for public search engine indexing

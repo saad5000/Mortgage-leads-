@@ -1,0 +1,225 @@
+// This is your Prisma schema file for SQLite (for quick testing)
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// User model for admin users and mortgage agents
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  role      String   @default("AGENT") // ADMIN, AGENT, MANAGER
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  assignedLeads Lead[]
+  appointments  Appointment[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+// Lead model for potential mortgage clients
+model Lead {
+  id          String   @id @default(cuid())
+  status      String   @default("NEW") // NEW, CONTACTED, QUALIFIED, etc.
+  priority    String   @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  
+  // Personal Information
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  dateOfBirth DateTime?
+  
+  // Location
+  province    String
+  city        String
+  postalCode  String?
+  
+  // Financial Information
+  annualIncome    Float?
+  employmentType  String? // FULL_TIME, PART_TIME, etc.
+  employerName    String?
+  creditScore     Int?
+  downPayment     Float?
+  propertyValue   Float?
+  mortgageAmount  Float?
+  
+  // Property Information
+  propertyType    String? // DETACHED_HOUSE, CONDOMINIUM, etc.
+  propertyAddress String?
+  purchaseType    String? // FIRST_TIME_BUYER, REFINANCE, etc.
+  
+  // Additional Information
+  notes           String?
+  source          String? // How they found us
+  language        String   @default("ENGLISH") // ENGLISH, FRENCH
+  
+  // Timestamps
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  lastContactedAt DateTime?
+  
+  // Relations
+  conversations   Conversation[]
+  appointments    Appointment[]
+  assignedAgent   User? @relation(fields: [assignedAgentId], references: [id])
+  assignedAgentId String?
+  
+  // PIPEDA Compliance
+  consentGiven    Boolean @default(false)
+  consentDate     DateTime?
+  dataRetention   DateTime? // When data should be deleted
+  
+  @@map("leads")
+}
+
+// Conversation model for chat interactions
+model Conversation {
+  id        String   @id @default(cuid())
+  leadId    String
+  sessionId String?
+  
+  // Message content
+  messages  String // JSON string of message objects
+  
+  // AI Agent information
+  aiAgentId String?
+  aiModel   String?
+  
+  // Conversation metadata
+  status    String @default("ACTIVE") // ACTIVE, PAUSED, ENDED, ESCALATED
+  language  String @default("ENGLISH") // ENGLISH, FRENCH
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  endedAt   DateTime?
+  
+  // Relations
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  
+  @@map("conversations")
+}
+
+// Appointment model for scheduled meetings
+model Appointment {
+  id          String   @id @default(cuid())
+  leadId      String
+  agentId     String?
+  
+  // Appointment details
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  duration    Int // in minutes
+  
+  // Location/Platform
+  location    String? // Physical address or virtual platform
+  meetingType String @default("VIRTUAL") // IN_PERSON, VIRTUAL, PHONE
+  
+  // Status
+  status      String @default("SCHEDULED") // SCHEDULED, CONFIRMED, COMPLETED, etc.
+  
+  // External calendar integration
+  externalId  String? // Google Calendar or Calendly ID
+  calendarUrl String?
+  
+  // Reminders
+  reminderSent Boolean @default(false)
+  reminderTime DateTime?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  agent       User?    @relation(fields: [agentId], references: [id])
+  
+  @@map("appointments")
+}
+
+// Session model for tracking user sessions
+model Session {
+  id        String   @id @default(cuid())
+  userId    String?
+  leadId    String?
+  
+  // Session data
+  ipAddress String?
+  userAgent String?
+  deviceInfo String? // JSON string
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  lastActivity DateTime @default(now())
+  
+  // Relations
+  user      User?    @relation(fields: [userId], references: [id])
+  
+  @@map("sessions")
+}
+
+// Notification model for tracking sent notifications
+model Notification {
+  id        String   @id @default(cuid())
+  leadId    String?
+  userId    String?
+  
+  // Notification details
+  type      String // LEAD_ASSIGNMENT, APPOINTMENT_REMINDER, etc.
+  title     String
+  message   String
+  channel   String // EMAIL, SMS, PUSH, IN_APP
+  
+  // Status
+  status    String @default("PENDING") // PENDING, SENT, DELIVERED, etc.
+  sentAt    DateTime?
+  deliveredAt DateTime?
+  
+  // External service IDs
+  externalId String? // SendGrid message ID, Twilio SID, etc.
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  
+  @@map("notifications")
+}
+
+// Analytics model for tracking system usage
+model Analytics {
+  id        String   @id @default(cuid())
+  
+  // Event details
+  eventType String
+  eventData String? // JSON string
+  
+  // User/Lead context
+  leadId    String?
+  userId    String?
+  sessionId String?
+  
+  // Metadata
+  ipAddress String?
+  userAgent String?
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  
+  @@map("analytics")
+} 
